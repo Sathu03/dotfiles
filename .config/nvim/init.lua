@@ -197,15 +197,34 @@ vim.diagnostic.config({
 
 -- Fuzzyfinder.
 -- Open a file fuzzy finder in a terminal split window, using fzf.
+-- <C-q> accepts all current matches. One result opens directly;
+-- multiple results populate quickfix.
 vim.api.nvim_create_user_command("FzfFind", function()
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_open_win(buf, true, { split = "below" })
-  vim.fn.jobstart({ "fzf", "--reverse" }, {
+  vim.fn.jobstart({
+    "fzf",
+    "-m",
+    "--reverse",
+    "--bind",
+    "ctrl-q:select-all+accept",
+  }, {
     on_exit = function()
-      local fname = vim.api.nvim_buf_get_lines(buf, 0, 1, true)[1]
+      local matches = {}
+      for _, fname in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, true)) do
+        if fname ~= "" then
+          matches[#matches + 1] = { filename = fname, text = fname }
+        end
+      end
       vim.api.nvim_buf_delete(buf, { force = true })
-      if fname ~= "" then
-        vim.cmd.edit(vim.fn.fnameescape(fname))
+      if #matches == 1 then
+        vim.cmd.edit(vim.fn.fnameescape(matches[1].filename))
+      elseif #matches > 1 then
+        vim.fn.setqflist({}, "r", {
+          title = "FzfFind",
+          items = matches,
+        })
+        vim.cmd.cc()
       end
     end,
     term = true,
@@ -215,30 +234,46 @@ end, {})
 
 -- Livegrepper.
 -- Open a live grepper in a terminal split window, using fzf and
--- ripgrep.
+-- ripgrep. <C-q> accepts all current matches. One result opens
+-- directly; multiple results populate quickfix.
 vim.api.nvim_create_user_command("FzfGrep", function()
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_open_win(buf, true, { split = "below" })
   local rg = "rg -Suug !.git --column --color=always --"
   vim.fn.jobstart({
     "fzf",
+    "-m",
     "--ansi",
     "--disabled",
     "--reverse",
     "--bind=change:reload:" .. rg .. " {q} || true",
+    "--bind",
+    "ctrl-q:select-all+accept",
   }, {
     env = { FZF_DEFAULT_COMMAND = rg .. " ''" },
     on_exit = function()
-      local fname, lnum, col = vim.api
-        .nvim_buf_get_lines(buf, 0, 1, true)[1]
-        :match("^(.+):(%d+):(%d+):.*$")
+      local matches = {}
+      for _, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, true)) do
+        local fname, lnum, col, text = line:match("^(.+):(%d+):(%d+):(.*)$")
+        if fname then
+          matches[#matches + 1] = {
+            filename = fname,
+            lnum = tonumber(lnum),
+            col = tonumber(col),
+            text = text,
+          }
+        end
+      end
       vim.api.nvim_buf_delete(buf, { force = true })
-      if fname then
-        vim.cmd.edit(vim.fn.fnameescape(fname))
-        vim.api.nvim_win_set_cursor(0, {
-          tonumber(lnum),
-          tonumber(col) - 1,
+      if #matches == 1 then
+        vim.cmd.edit(vim.fn.fnameescape(matches[1].filename))
+        vim.api.nvim_win_set_cursor(0, { matches[1].lnum, matches[1].col - 1 })
+      elseif #matches > 1 then
+        vim.fn.setqflist({}, "r", {
+          title = "FzfGrep",
+          items = matches,
         })
+        vim.cmd.cc()
       end
     end,
     term = true,

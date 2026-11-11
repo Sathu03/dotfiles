@@ -169,6 +169,10 @@ vim.o.title = true
 -- Abbreviate some messages.
 vim.o.shortmess = "FIOTlot"
 
+-- Define better markers for whitespace and horizontally clipped lines.
+-- Used when 'list' is set.
+vim.o.listchars = "space:*,trail:*,nbsp:*,extends:>,precedes:<,tab:|>"
+
 -- Keep the default statusline, but show the file format for non-Unix
 -- files, e.g. "[dos]" or "[mac]", after the filename, as well as the
 -- arglist status.

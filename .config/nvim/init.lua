@@ -23,18 +23,6 @@
 -- Byte-compile and cache Lua files (improves startup time (supposedly)).
 vim.loader.enable()
 
--- Replace the builtin message + cmdline presentation layer. Also cap
--- the pager window to half the screen height. Comment this out if you
--- experience issues or prefer the older version.
--- See `:h ui2`.
-require("vim._core.ui2").enable({
-  msg = {
-    pager = {
-      height = 0.5,
-    },
-  },
-})
-
 -- ===========================================================================
 -- Coloring
 -- See `:h syntax.txt`.
@@ -54,14 +42,14 @@ vim.api.nvim_set_hl(0, "TrailingWhitespace", { bg = "DarkRed" })
 -- buffers, quickfix list buffers, etc.)
 vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
   callback = function()
-    local id = vim.w.trailing_ws_match
+    local id = vim.w.trailingws
     if vim.bo.buftype ~= "" then
       if id then
         vim.fn.matchdelete(id)
-        vim.w.trailing_ws_match = nil
+        vim.w.trailingws = nil
       end
     elseif not id then
-      vim.w.trailing_ws_match = vim.fn.matchadd("TrailingWhitespace", [[\s\+$]])
+      vim.w.trailingws = vim.fn.matchadd("TrailingWhitespace", [[\s\+$]])
     end
   end,
 })
@@ -74,38 +62,38 @@ vim.api.nvim_set_hl(0, "Todo", { fg = "LightRed", bold = true })
 -- TODOs outside comments for one), but it is noticeably slow.
 vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
   callback = function()
-    local id = vim.w.todo_match
+    local id = vim.w.todo
     if vim.bo.buftype ~= "" then
       if id then
         vim.fn.matchdelete(id)
-        vim.w.todo_match = nil
+        vim.w.todo = nil
       end
     elseif not id then
-      vim.w.todo_match =
+      vim.w.todo =
         vim.fn.matchadd("Todo", [[\<\(TODO\|FIXME\|HACK\|NOTE\|XXX\)\>:\=]])
     end
   end,
 })
 
 -- Create highlight for conflict markers.
-vim.api.nvim_set_hl(
-  0,
-  "ConflictMarker",
-  { ctermfg = "DarkGray", bold = true, italic = true }
-)
+vim.api.nvim_set_hl(0, "ConflictMarker", {
+  ctermfg = "DarkGray",
+  bold = true,
+  italic = true,
+})
 
 -- Highlight git/jj conflict markers.
 vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
   callback = function()
-    local id = vim.w.conflict_match
+    local id = vim.w.conflict
     local normal = vim.bo.buftype == ""
 
     if normal and not id then
       local pattern = [[\v^([<>|+%\\-])\1{6,}\s.*$|^([<>|=])\2{6,}$]]
-      vim.w.conflict_match = vim.fn.matchadd("ConflictMarker", pattern)
+      vim.w.conflict = vim.fn.matchadd("ConflictMarker", pattern)
     elseif not normal and id then
       vim.fn.matchdelete(id)
-      vim.w.conflict_match = nil
+      vim.w.conflict = nil
     end
   end,
 })
@@ -334,24 +322,18 @@ vim.keymap.set("n", "<Leader>g", ":grep ")
 vim.keymap.set("x", "<", "<gv")
 vim.keymap.set("x", ">", ">gv")
 
--- Center screen on n/N and C-o/C-i.
-vim.keymap.set("n", "n", "nzzzv")
-vim.keymap.set("n", "N", "Nzzzv")
-vim.keymap.set("n", "<C-o>", "<C-o>zz")
-vim.keymap.set("n", "<C-i>", "<C-i>zz")
-
 -- Add current position to jumplist before gq and =.
 vim.keymap.set({ "n", "x" }, "gq", "m'gq")
 vim.keymap.set({ "n", "x" }, "=", "m'=")
 
 -- Navigate quickfix-list with C-j and C-k.
 -- Also see `:h make_makeprg`.
-vim.keymap.set("n", "<C-j>", "<Cmd>cnext<CR>zz")
-vim.keymap.set("n", "<C-k>", "<Cmd>cprev<CR>zz")
+vim.keymap.set("n", "<C-j>", "<Cmd>cnext<CR>")
+vim.keymap.set("n", "<C-k>", "<Cmd>cprev<CR>")
 
 -- Navigate location-list with M-j and M-k.
-vim.keymap.set("n", "<M-j>", "<Cmd>lnext<CR>zz")
-vim.keymap.set("n", "<M-k>", "<Cmd>lprev<CR>zz")
+vim.keymap.set("n", "<M-j>", "<Cmd>lnext<CR>")
+vim.keymap.set("n", "<M-k>", "<Cmd>lprev<CR>")
 
 -- Resize current window to max size with <C-w>z and <C-w><C-z>. To
 -- resize all windows to equal size, do <C-w>=.
@@ -378,23 +360,41 @@ end)
 -- Add all diagnostics to the quickfix-list.
 vim.keymap.set("n", "grq", function()
   vim.diagnostic.setqflist({ open = false })
-  pcall(vim.cmd.cc)
+  local ok, err = pcall(vim.cmd.cc)
+  if not ok then
+    vim.notify(err:match("Vim:(.+)"), vim.log.levels.ERROR)
+  end
 end)
 
 -- Add all diagnostics to the location-list.
 vim.keymap.set("n", "grl", function()
   vim.diagnostic.setloclist({ open = false })
-  pcall(vim.cmd.ll)
+  local ok, err = pcall(vim.cmd.ll)
+  if not ok then
+    vim.notify(err:match("Vim:(.+)"), vim.log.levels.ERROR)
+  end
 end)
 
 -- ===========================================================================
 -- Autocommands
 -- See `:h lua-guide-autocommands`.
 
--- Disable line numbers and highlight the textline of the cursor in
--- quickfix-list, location-list, and directory view windows.
+-- Wipe the directory buffers from the buffer list, and disable line
+-- numbers and highlight the textline of the cursor in directory view
+-- windows.
 vim.api.nvim_create_autocmd("FileType", {
-  pattern = { "qf", "directory" },
+  pattern = "directory",
+  callback = function(ev)
+    vim.bo[ev.buf].bufhidden = "wipe"
+    vim.wo[0][0].number = false
+    vim.wo[0][0].cursorline = true
+  end,
+})
+
+-- Disable line numbers and highlight the textline of the cursor in
+-- quickfix-list and location-list.
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "qf",
   callback = function()
     vim.wo[0][0].number = false
     vim.wo[0][0].cursorline = true
@@ -408,12 +408,22 @@ vim.api.nvim_create_autocmd("VimEnter", {
   end,
 })
 
--- Restore last cursor position.
+-- Restore last cursor position, except for gitcommit, gitrebase, and
+-- xxd file types.
 vim.api.nvim_create_autocmd("BufWinEnter", {
   callback = function(ev)
-    local lastpos = vim.api.nvim_buf_get_mark(ev.buf, '"')
-    if pcall(vim.api.nvim_win_set_cursor, 0, lastpos) then
-      vim.cmd.normal({ "zz", bang = true })
+    if
+      not vim.wo[0][0].diff
+      and not ({
+        gitcommit = true,
+        gitrebase = true,
+        xxd = true,
+      })[vim.bo[ev.buf].filetype]
+    then
+      local lastpos = vim.api.nvim_buf_get_mark(ev.buf, '"')
+      if pcall(vim.api.nvim_win_set_cursor, 0, lastpos) then
+        vim.cmd.normal({ "zz", bang = true })
+      end
     end
   end,
 })

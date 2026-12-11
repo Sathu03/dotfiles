@@ -87,6 +87,29 @@ vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
   end,
 })
 
+-- Create highlight for conflict markers.
+vim.api.nvim_set_hl(
+  0,
+  "ConflictMarker",
+  { ctermfg = "DarkGray", bold = true, italic = true }
+)
+
+-- Highlight git/jj conflict markers.
+vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
+  callback = function()
+    local id = vim.w.conflict_match
+    local normal = vim.bo.buftype == ""
+
+    if normal and not id then
+      local pattern = [[\v^([<>|+%\\-])\1{6,}\s.*$|^([<>|=])\2{6,}$]]
+      vim.w.conflict_match = vim.fn.matchadd("ConflictMarker", pattern)
+    elseif not normal and id then
+      vim.fn.matchdelete(id)
+      vim.w.conflict_match = nil
+    end
+  end,
+})
+
 -- ===========================================================================
 -- Options
 -- See `:h lua-guide-options`.
@@ -472,7 +495,7 @@ vim.pack.add({
   "https://github.com/stevearc/conform.nvim",
   "https://codeberg.org/mfussenegger/nvim-lint",
   "https://github.com/lervag/vimtex",
-  { src = "https://github.com/saghen/blink.cmp", version = "v1.10.2", },
+  { src = "https://github.com/saghen/blink.cmp", version = "v1.10.2" },
 }, { confirm = false })
 
 -- ---------------------------------------------------------------------------

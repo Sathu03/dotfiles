@@ -40,7 +40,7 @@ vim.api.nvim_set_hl(0, "TrailingWhitespace", { bg = "DarkRed" })
 
 -- Highligh the above highlight to all normal buffers (excludes terminal
 -- buffers, quickfix list buffers, etc.)
-vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
+vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "TermOpen" }, {
   callback = function()
     local id = vim.w.trailingws
     if vim.bo.buftype ~= "" then
@@ -60,7 +60,7 @@ vim.api.nvim_set_hl(0, "Todo", { fg = "LightRed", bold = true })
 -- Highlight TODOs, FIXMEs, etc. We could install the
 -- tree-sitter-comment parser for more precise handling (not highlight
 -- TODOs outside comments for one), but it is noticeably slow.
-vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
+vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "TermOpen" }, {
   callback = function()
     local id = vim.w.todo
     if vim.bo.buftype ~= "" then
@@ -83,7 +83,7 @@ vim.api.nvim_set_hl(0, "ConflictMarker", {
 })
 
 -- Highlight git/jj conflict markers.
-vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
+vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "TermOpen" }, {
   callback = function()
     local id = vim.w.conflict
     local normal = vim.bo.buftype == ""

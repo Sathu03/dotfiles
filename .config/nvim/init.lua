@@ -40,19 +40,24 @@ vim.api.nvim_set_hl(0, "TrailingWhitespace", { bg = "DarkRed" })
 
 -- Highligh the above highlight to all normal buffers (excludes terminal
 -- buffers, quickfix list buffers, etc.)
-vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "TermOpen" }, {
-  callback = function()
-    local id = vim.w.trailingws
-    if vim.bo.buftype ~= "" then
-      if id then
-        vim.fn.matchdelete(id)
-        vim.w.trailingws = nil
+
+vim.api.nvim_create_autocmd(
+  { "BufEnter", "BufWinEnter", "WinEnter", "TermOpen" },
+  {
+    callback = function()
+      local id = vim.w.trailingws
+      if vim.bo.buftype ~= "" then
+        if id then
+          vim.fn.matchdelete(id)
+          vim.w.trailingws = nil
+        end
+      elseif not id then
+        vim.w.trailingws = vim.fn.matchadd("TrailingWhitespace", [[\s\+$]], -1)
       end
-    elseif not id then
-      vim.w.trailingws = vim.fn.matchadd("TrailingWhitespace", [[\s\+$]])
-    end
-  end,
-})
+    end,
+  }
+)
+
 
 -- Override the default Todo highlight.
 vim.api.nvim_set_hl(0, "Todo", { fg = "LightRed", bold = true })
@@ -60,20 +65,27 @@ vim.api.nvim_set_hl(0, "Todo", { fg = "LightRed", bold = true })
 -- Highlight TODOs, FIXMEs, etc. We could install the
 -- tree-sitter-comment parser for more precise handling (not highlight
 -- TODOs outside comments for one), but it is noticeably slow.
-vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "TermOpen" }, {
-  callback = function()
-    local id = vim.w.todo
-    if vim.bo.buftype ~= "" then
-      if id then
-        vim.fn.matchdelete(id)
-        vim.w.todo = nil
+
+vim.api.nvim_create_autocmd(
+  { "BufEnter", "BufWinEnter", "WinEnter", "TermOpen" },
+  {
+    callback = function()
+      local id = vim.w.todo
+      if vim.bo.buftype ~= "" then
+        if id then
+          vim.fn.matchdelete(id)
+          vim.w.todo = nil
+        end
+      elseif not id then
+        vim.w.todo = vim.fn.matchadd(
+          "Todo",
+          [[\<\(TODO\|FIXME\|HACK\|NOTE\|XXX\)\>:\=]],
+          -1
+        )
       end
-    elseif not id then
-      vim.w.todo =
-        vim.fn.matchadd("Todo", [[\<\(TODO\|FIXME\|HACK\|NOTE\|XXX\)\>:\=]])
-    end
-  end,
-})
+    end,
+  }
+)
 
 -- Create highlight for conflict markers.
 vim.api.nvim_set_hl(0, "ConflictMarker", {
@@ -83,20 +95,23 @@ vim.api.nvim_set_hl(0, "ConflictMarker", {
 })
 
 -- Highlight git/jj conflict markers.
-vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "TermOpen" }, {
-  callback = function()
-    local id = vim.w.conflict
-    local normal = vim.bo.buftype == ""
+vim.api.nvim_create_autocmd(
+  { "BufEnter", "BufWinEnter", "WinEnter", "TermOpen" },
+  {
+    callback = function()
+      local id = vim.w.conflict
+      local normal = vim.bo.buftype == ""
 
-    if normal and not id then
-      local pattern = [[\v^([<>|+%\\-])\1{6,}\s.*$|^([<>|=])\2{6,}$]]
-      vim.w.conflict = vim.fn.matchadd("ConflictMarker", pattern)
-    elseif not normal and id then
-      vim.fn.matchdelete(id)
-      vim.w.conflict = nil
-    end
-  end,
-})
+      if normal and not id then
+        local pattern = [[\v^([<>|+%\\-])\1{6,}\s.*$|^([<>|=])\2{6,}$]]
+        vim.w.conflict = vim.fn.matchadd("ConflictMarker", pattern, -2)
+      elseif not normal and id then
+        vim.fn.matchdelete(id)
+        vim.w.conflict = nil
+      end
+    end,
+  }
+)
 
 -- ===========================================================================
 -- Options
